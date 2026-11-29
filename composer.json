@@ -1,6 +1,6 @@
 {
     "name": "lekoala/kaly-contracts",
-    "description": "Stable interfaces shared by Kaly and its packages: task dispatching, template rendering",
+    "description": "Small, framework-independent PHP contracts for common concepts not covered by native types or existing PSR standards",
     "type": "library",
     "license": "MIT",
     "authors": [
@@ -12,8 +12,11 @@
     "keywords": [
         "kaly",
         "contracts",
+        "interoperability",
         "tasks",
-        "view"
+        "view",
+        "time",
+        "money"
     ],
     "require": {
         "php": "^8.3"
@@ -27,7 +30,9 @@
     "autoload": {
         "psr-4": {
             "Kaly\\Task\\": "src/Task/",
-            "Kaly\\View\\": "src/View/"
+            "Kaly\\View\\": "src/View/",
+            "Kaly\\Time\\": "src/Time/",
+            "Kaly\\Money\\": "src/Money/"
         }
     },
     "config": {

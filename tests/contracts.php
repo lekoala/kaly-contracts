@@ -13,8 +13,15 @@ declare(strict_types=1);
 
 require __DIR__ . '/../vendor/autoload.php';
 
+use Kaly\Money\MoneyInterface;
 use Kaly\Task\ScheduledTaskDispatcher;
 use Kaly\Task\TaskDispatcher;
+use Kaly\Time\CivilDateInterface;
+use Kaly\Time\CivilDateTimeInterface;
+use Kaly\Time\CivilTimeOfDayInterface;
+use Kaly\Time\ParsableCivilDateInterface;
+use Kaly\Time\ParsableCivilDateTimeInterface;
+use Kaly\Time\ParsableCivilTimeOfDayInterface;
 use Kaly\View\RendererInterface;
 use Kaly\View\TemplateLocatorInterface;
 use Kaly\View\TemplatePathRegistryInterface;
@@ -82,25 +89,74 @@ function expectSignature(string $interface, string $method, array $expected): vo
     });
 }
 
-$interfaces = [
+/** A contract with a single method, declared by the interface itself. */
+function expectSingleMethod(string $interface): void
+{
+    ContractCheck::that($interface, static function () use ($interface): void {
+        $methods = (new \ReflectionClass($interface))->getMethods();
+        expect(count($methods) === 1, 'exactly one method is expected, found ' . count($methods));
+        expect($methods[0]->getDeclaringClass()->getName() === $interface, 'the method must be declared here');
+        expect($methods[0]->isPublic(), 'the method must be public');
+        expect($methods[0]->isAbstract(), 'the method must be abstract');
+    });
+}
+
+$readable = [
     TaskDispatcher::class,
     ScheduledTaskDispatcher::class,
     RendererInterface::class,
     TemplateLocatorInterface::class,
     TemplatePathRegistryInterface::class,
+    CivilDateInterface::class,
+    CivilTimeOfDayInterface::class,
+    CivilDateTimeInterface::class,
 ];
+
+/** Parsable contract => the reading contract it extends. */
+$parsables = [
+    ParsableCivilDateInterface::class => CivilDateInterface::class,
+    ParsableCivilTimeOfDayInterface::class => CivilTimeOfDayInterface::class,
+    ParsableCivilDateTimeInterface::class => CivilDateTimeInterface::class,
+];
+
+$interfaces = [...$readable, ...array_keys($parsables), MoneyInterface::class];
 
 foreach ($interfaces as $interface) {
     ContractCheck::that($interface, static function () use ($interface): void {
         expect(interface_exists($interface), 'interface does not exist');
         expect((new \ReflectionClass($interface))->isInterface(), 'not an interface');
-
-        $methods = (new \ReflectionClass($interface))->getMethods();
-        expect(count($methods) === 1, 'exactly one method is expected, found ' . count($methods));
-        expect($methods[0]->isPublic(), 'the method must be public');
-        expect($methods[0]->isAbstract(), 'the method must be abstract');
     });
 }
+
+foreach ($readable as $interface) {
+    expectSingleMethod($interface);
+}
+
+foreach ($parsables as $parsable => $readableInterface) {
+    ContractCheck::that($parsable . ' hierarchy', static function () use ($parsable, $readableInterface): void {
+        expect(
+            is_subclass_of($parsable, $readableInterface),
+            $parsable . ' must extend ' . $readableInterface,
+        );
+
+        $methods = (new \ReflectionClass($parsable))->getMethods();
+        expect(count($methods) === 2, 'a reading method and parse() are expected, found ' . count($methods));
+
+        $parse = new \ReflectionMethod($parsable, 'parse');
+        expect($parse->getDeclaringClass()->getName() === $parsable, 'parse() must be declared here');
+        expect($parse->isStatic(), 'parse() must be static');
+        expect($parse->isPublic(), 'parse() must be public');
+    });
+}
+
+ContractCheck::that(MoneyInterface::class, static function (): void {
+    $methods = (new \ReflectionClass(MoneyInterface::class))->getMethods();
+    expect(count($methods) === 2, 'amount() and currency() are expected, found ' . count($methods));
+    foreach ($methods as $method) {
+        expect($method->isPublic(), $method->getName() . ' must be public');
+        expect($method->isAbstract(), $method->getName() . ' must be abstract');
+    }
+});
 
 ContractCheck::that('ScheduledTaskDispatcher hierarchy', static function (): void {
     expect(
@@ -151,6 +207,36 @@ expectSignature(TemplatePathRegistryInterface::class, 'setPath', [
         ['name' => 'path', 'type' => 'string', 'hasDefault' => false, 'default' => null],
     ],
     'return' => 'void',
+]);
+
+foreach ([CivilDateInterface::class, CivilTimeOfDayInterface::class, CivilDateTimeInterface::class] as $interface) {
+    expectSignature($interface, 'toString', [
+        'name' => 'toString',
+        'params' => [],
+        'return' => 'string',
+    ]);
+}
+
+foreach (array_keys($parsables) as $parsable) {
+    expectSignature($parsable, 'parse', [
+        'name' => 'parse',
+        'params' => [
+            ['name' => 'value', 'type' => 'string', 'hasDefault' => false, 'default' => null],
+        ],
+        'return' => '?static',
+    ]);
+}
+
+expectSignature(MoneyInterface::class, 'amount', [
+    'name' => 'amount',
+    'params' => [],
+    'return' => 'string',
+]);
+
+expectSignature(MoneyInterface::class, 'currency', [
+    'name' => 'currency',
+    'params' => [],
+    'return' => 'string',
 ]);
 
 if (ContractCheck::$failures !== []) {

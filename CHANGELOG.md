@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.2.0
+
+- `Kaly\Time\CivilDateInterface`, `Kaly\Time\CivilTimeOfDayInterface` and
+  `Kaly\Time\CivilDateTimeInterface` describe wall-clock values that native PHP
+  cannot distinguish from instants. Canonical forms are `YYYY-MM-DD`,
+  `HH:MM:SS[.f]` and `YYYY-MM-DDTHH:MM:SS[.f]`, with years `0001`-`9999`, no
+  offset and no timezone.
+- `Kaly\Time\ParsableCivilDateInterface`,
+  `ParsableCivilTimeOfDayInterface` and
+  `ParsableCivilDateTimeInterface` add `parse(string $value): ?static`. Parsing
+  is a separate capability: a consumer that only reads a value does not need it.
+  `parse()` returns `null` for every invalid value and never throws for it.
+  Implementations declare `?static`, which PHP 8.3 and 8.4 require even on a
+  final class.
+- `Kaly\Money\MoneyInterface` describes an exact amount in major currency units
+  as a canonical decimal string, plus a three-letter uppercase ISO 4217 code.
+  It defines no arithmetic, rounding or conversion, ships no implementation and
+  checks no currency registry.
+- The package now positions itself as framework-independent contracts that
+  complement native types and PSRs, with an explicit admission policy. The
+  autoload adds `Kaly\Time` and `Kaly\Money`.
+
 ## 1.1.0
 
 - `Kaly\View\RendererInterface`, `Kaly\View\TemplateLocatorInterface` and
